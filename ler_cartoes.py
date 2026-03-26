@@ -15,6 +15,8 @@ def ler_cartoes():
     print("[*] Sistema da biblioteca ativo. Aguardando aproximação do cartão (Ctrl+C para sair)...")
 
     ultimo_uid = None
+    ultimo_tempo_envio = 0  # Guarda a hora exata do último envio para a API
+    cooldown_segundos = 3   # Tempo mínimo de espera entre requisições (evita o Erro 429)
 
     # Loop Interno: Fica rodando infinitamente enquanto o leitor estiver conectado
     while True:
@@ -26,17 +28,27 @@ def ler_cartoes():
 
             if sw1 == 144 and sw2 == 0:
                 uid_hex = toHexString(resposta).replace(" ", "")
+                tempo_atual = time.time() # Pega os segundos exatos deste momento
                 
-                # Só dispara para a rede se for uma leitura nova
-                if uid_hex != ultimo_uid:
-                    print(f"\n[+] Cartão detectado! UID: {uid_hex}")
-                    enviar_servidor(uid_hex)
-                    ultimo_uid = uid_hex
-                    print("\n[*] Aguardando próximo cartão...")
+                # A catraca lógica: Só avança se já passou o tempo de cooldown
+                if (tempo_atual - ultimo_tempo_envio) >= cooldown_segundos:
+                    
+                    # Só dispara para a rede se for uma leitura nova ou se o cartão foi retirado e colocado de novo
+                    if uid_hex != ultimo_uid:
+                        print(f"\n[+] Cartão detectado! UID: {uid_hex}")
+                        
+                        # Envia para a nuvem
+                        enviar_servidor(uid_hex)
+                        
+                        # Atualiza as memórias do sistema
+                        ultimo_uid = uid_hex
+                        ultimo_tempo_envio = tempo_atual
+                        
+                        print("\n[*] Aguardando próximo cartão...")
                     
         except Exception as e:
             # Se cair aqui, significa que não tem cartão em cima do leitor neste exato momento.
-            # Limpamos a memória para permitir que o mesmo usuário passe o cartão novamente, se quiser.
+            # Limpamos a memória do último cartão para permitir nova leitura.
             ultimo_uid = None
             
             # Se o erro for grave (alguém arrancou o cabo do leitor no meio da operação)

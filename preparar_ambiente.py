@@ -1,18 +1,17 @@
-import subprocess
 import time
 
 def preparar_ambiente():
     print("\n--------------------------------------------------")
-    print("[!] Preparando o OS para o leitor RFID...")
+    print("[!] Iniciando sistema de leitura RFID...")
     
     try:
-        subprocess.run(["sudo", "modprobe", "-r", "pn533_usb", "pn533", "nfc"], check=False)
-        subprocess.run(["sudo", "systemctl", "restart", "pcscd.service", "pcscd.socket"], check=True)
+        # Removemos os subprocess.run daqui! 
+        # Quem vai garantir que o pcscd está rodando agora é o próprio systemd.
         
         print("[+] Ambiente Linux preparado com sucesso!\n")
-        time.sleep(2)
+        time.sleep(1) # Apenas um pequeno respiro
         return True
         
     except Exception as e:
-        print(f"[-] Ocorreu um erro ao preparar o sistema: {e}")
+        print(f"[-] Ocorreu um erro no setup interno: {e}")
         return False

@@ -1,7 +1,7 @@
 import requests
 import time
 
-URL_SERVIDOR = "https://webhook.site/53e7c4d8-6987-4da3-9a1b-0e09d0115fdb"
+URL_SERVIDOR = "https://webhook.site/4a007740-16c7-4bc7-b832-583b139f3b9d"
 
 def enviar_servidor(uid):
     dados = {
