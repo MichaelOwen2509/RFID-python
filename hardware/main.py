@@ -3,7 +3,6 @@ import time
 import preparar_ambiente
 import ler_cartoes
 
-
 if __name__ == '__main__':
     while True:
         sucesso_preparo = preparar_ambiente.preparar_ambiente()
