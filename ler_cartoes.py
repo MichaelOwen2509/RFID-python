@@ -4,23 +4,24 @@ import time
 
 from enviar_servidor import enviar_servidor
 
-# Criamos a classe do "Observador" que será avisada pelo Zorin OS
 class ObservadorDeCartao(CardObserver):
     def __init__(self):
-        # Criamos a nossa trava. Ela começa como Verdadeira (True)
+        # Trava para o cache fantasma do Zorin OS/Leitor ao iniciar
         self.ignorar_cache_inicial = True
+        
+        # Variáveis para evitar o "metralhamento" do servidor (Debounce)
+        self.ultimo_uid_lido = None
+        self.tempo_ultima_leitura = 0
 
     def update(self, observable, actions):
         (addedcards, removedcards) = actions
 
-        # Se for a PRIMEIRA vez que essa função é chamada (quando o app abre):
+        # Evita a leitura fantasma de um cartão que já estava no leitor antes de rodar o script
         if self.ignorar_cache_inicial:
-            # Desativamos a trava para as próximas leituras
             self.ignorar_cache_inicial = False
-            # E usamos o 'return' para cancelar a execução aqui mesmo, ignorando o cache
             return 
 
-        # A partir da segunda vez (quando você realmente encostar um cartão), o código flui normalmente:
+        # Quando um cartão se aproxima
         for card in addedcards:
             try:
                 conexao = card.createConnection()
@@ -29,61 +30,45 @@ class ObservadorDeCartao(CardObserver):
                 comando_obter_uid = [0xFF, 0xCA, 0x00, 0x00, 0x00]
                 resposta, sw1, sw2 = conexao.transmit(comando_obter_uid)
 
+                # 144 (0x90) significa "Sucesso" na linguagem de Smartcards
                 if sw1 == 144 and sw2 == 0:
                     uid_hex = toHexString(resposta).replace(" ", "")
-                    print(f"\n[+] Cartão detectado! UID: {uid_hex}")
                     
-                    enviar_servidor(uid_hex)
+                    tempo_atual = time.time()
                     
-            except Exception as e:
-                print(f"[-] Erro ao tentar ler o cartão: {e}")
-
-        for card in removedcards:
-            print("\n[*] Cartão retirado. Aguardando o próximo...")
-    def update(self, observable, actions):
-        (addedcards, removedcards) = actions
-
-        # Quando um cartão é APROXIMADO fisicamente do ACR122U
-        for card in addedcards:
-            try:
-                conexao = card.createConnection()
-                conexao.connect()
-                
-                # Comando APDU padrão para pegar o UID
-                comando_obter_uid = [0xFF, 0xCA, 0x00, 0x00, 0x00]
-                resposta, sw1, sw2 = conexao.transmit(comando_obter_uid)
-
-                if sw1 == 144 and sw2 == 0: # 144 é o 0x90 em decimal (Sucesso)
-                    uid_hex = toHexString(resposta).replace(" ", "")
-                    print(f"\n[+] Cartão detectado! UID: {uid_hex}")
-                    
-                    # Dispara para o seu servidor Flask na nuvem/rede local
-                    enviar_servidor(uid_hex)
+                    # Só envia se for um cartão DIFERENTE, 
+                    # OU se já passaram 3 segundos desde a última leitura do mesmo cartão.
+                    if uid_hex != self.ultimo_uid_lido or (tempo_atual - self.tempo_ultima_leitura) > 3:
+                        print(f"\n[+] Cartão detectado! UID: {uid_hex}")
+                        enviar_servidor(uid_hex)
+                        
+                        self.ultimo_uid_lido = uid_hex
+                        self.tempo_ultima_leitura = tempo_atual
+                    else:
+                        print(f"\n[*] Cartão {uid_hex} mantido no leitor. Ignorando envio duplicado...")
                     
             except Exception as e:
                 print(f"[-] Erro ao tentar ler o cartão: {e}")
 
-        # Quando o cartão é REMOVIDO do leitor
+        # Quando o cartão é afastado
         for card in removedcards:
             print("\n[*] Cartão retirado. Aguardando o próximo...")
+            self.ultimo_uid_lido = None 
 
 def ler_cartoes():
-    print("[*] Iniciando o serviço PC/SC do leitor...")
-    print("[*] Sistema da biblioteca ativo. Aguardando aproximação do cartão (Ctrl+C para sair)...")
+    print("[*] Iniciando leitura do sensor.")
+    print("[*] Aguardando aproximação do cartão...")
     
-    # Prepara o monitoramento do pyscard
     monitor = CardMonitor()
     observador = ObservadorDeCartao()
     monitor.addObserver(observador)
 
     try:
-        # Mantém o script vivo para que o observador continue escutando o hardware
         while True:
             time.sleep(1)
             
     except KeyboardInterrupt:
-        print("\n[!] Encerrando o sistema a pedido do usuário...")
+        print("\n[!] Encerrando leitura a pedido do usuário...")
     finally:
-        # Limpa o observador da memória antes de fechar
         monitor.deleteObserver(observador)
-        return False # Retorna False para que o main.py lide com o encerramento
+        return False
