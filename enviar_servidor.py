@@ -1,7 +1,7 @@
 import requests
 import time
 
-URL_SERVIDOR = "https://webhook.site/4a007740-16c7-4bc7-b832-583b139f3b9d"
+URL_SERVIDOR = "http://192.168.81.178:5000/receber_leitura"
 
 def enviar_servidor(uid):
     dados = {
